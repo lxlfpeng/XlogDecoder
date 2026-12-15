@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mars_xlog_decoder_gui/app/models/xlog_task.dart';
-import 'package:mars_xlog_decoder_gui/services/task_history.dart';
+import 'package:xlog_decoder/app/models/xlog_task.dart';
+import 'package:xlog_decoder/services/task_history.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

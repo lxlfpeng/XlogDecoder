@@ -1,8 +1,6 @@
 # XlogDecoder
 
-用于 macOS 和 Windows 的腾讯 Mars Xlog 桌面解码工具。Flutter 负责界面和任务管理，Rust 解码器随应用一起打包，无需另装 Python 或 Rust。
-
-感谢 [JerryFans](https://github.com/JerryFans/mars_xlog_decoder_gui) 提供原项目，感谢 [suyulin](https://github.com/suyulin) 贡献 Rust 解码器。
+XlogDecoder 是一款适用于 macOS 和 Windows 的腾讯 Mars Xlog 日志解码工具，支持拖拽批量解码、按天查看历史记录，并可自动用首选编辑器打开解码结果。
 
 ## macOS 本地开发
 
@@ -44,7 +42,7 @@ Flutter 会自动获取依赖并安装所需的 Pods。本地构建默认使用�
 
 - 成功任务的打开按钮随首选程序变化。选择系统默认时显示“打开文件”，选择 Cursor 时显示“用 Cursor 打开”。点击按钮或双击文件名即可用首选程序查看生成的 `.log` 文件。
 - 右键点击成功任务，展开“打开方式”可临时选用其他程序，勾号标记当前首选程序。选择“其他应用…”可临时指定一个应用。这些操作不会更改首选程序或自动打开设置。右键菜单也提供“定位文件”和“复制文件路径”。
-- 在“设置 → 打开解码结果”中选择系统默认、VS Code、Cursor、Sublime Text 或自定义程序。自定义程序在 macOS 上选择 `.app`，在 Windows 上选择 `.exe`。选择只对 Xlog Decoder 生效。macOS 通过应用标识符查找 VS Code，无需安装 `code` 命令。
+- 在“设置 → 打开解码结果”中选择系统默认、VS Code、Cursor、Sublime Text 或自定义程序。自定义程序在 macOS 上选择 `.app`，在 Windows 上选择 `.exe`。选择只对 XlogDecoder 生效。macOS 通过应用标识符查找 VS Code，无需安装 `code` 命令。
 
 自动打开默认关闭。“仅单个文件”只在本次解码或重试包含一个文件且成功时打开结果。“包括批量”会在每批结束后打开该批的所有成功结果。取消批次不会触发自动打开。打开程序失败不会改变解码状态，仍可在输出目录中找到结果。
 
@@ -60,9 +58,9 @@ Flutter 会自动获取依赖并安装所需的 Pods。本地构建默认使用�
 
 ## 私钥和本地设置
 
-macOS 版本沿用 Bundle ID `com.lxlfpeng.xlogdecoder`。应用通过 `flutter_secure_storage` 保存私钥，macOS 使用登录钥匙串。输入完整的 64 位十六进制私钥后自动保存，清空输入框可删除保存的私钥。外观、加密开关、输出目录、打开偏好和解码历史使用 `SharedPreferences`。
+macOS 版的 Bundle ID 为 `com.lxlfpeng.xlogdecoder`。应用通过 `flutter_secure_storage` 保存私钥，macOS 使用登录钥匙串。输入完整的 64 位十六进制私钥后自动保存，清空输入框可删除保存的私钥。外观、加密开关、输出目录、打开偏好和解码历史使用 `SharedPreferences`。
 
-升级时，应用会把旧设置里的私钥写到安全存储并回读核对。验证失败或两处私钥不同，会保留旧设置并显示提示。两处私钥不同时优先使用安全存储中的值。解码时仍按原 Rust 接口通过进程参数传递私钥，复制密钥也会将其放入系统剪贴板。
+如果本地偏好设置中已有私钥，应用会尝试将其迁移到安全存储。验证失败或两处私钥不一致时，应用会保留原值并显示提示，优先使用安全存储中的私钥。解码时，应用通过进程参数将私钥传给 Rust 解码器。点击“复制”会将私钥写入系统剪贴板。
 
 ## 开发与测试
 

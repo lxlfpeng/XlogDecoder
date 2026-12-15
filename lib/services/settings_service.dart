@@ -44,7 +44,7 @@ class SettingsService {
           legacy != null &&
           legacy.isNotEmpty &&
           saved != legacy) {
-        warning = '安全存储与旧设置中的私钥不同，已使用安全存储中的私钥并保留旧设置';
+        warning = '两处私钥不一致，已使用安全存储中的私钥，并保留本地偏好设置中的副本';
       } else if (legacy != null) {
         // A failed migration must never erase the only copy of a key.
         if (saved == null && legacy.isNotEmpty) {
@@ -53,7 +53,7 @@ class SettingsService {
             throw const FormatException('Key migration failed');
           }
         }
-        if (!await prefs.remove(_key)) warning = '未能清理旧设置中的私钥';
+        if (!await prefs.remove(_key)) warning = '未能清除本地偏好设置中的私钥副本';
       }
     } on Exception {
       warning = '私钥安全存储不可用，请检查系统权限';

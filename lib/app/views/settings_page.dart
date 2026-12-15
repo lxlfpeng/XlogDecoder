@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/app_info.dart';
 import '../../core/appearance.dart';
 import '../../core/app_images.dart';
 import '../controllers/xlog_controller.dart';
@@ -42,8 +43,7 @@ class SettingsPage extends GetView<XlogController> {
           Row(children: [
             Image.asset(AppImages.icon, width: 28, height: 28),
             const SizedBox(width: 10),
-            Text('Xlog Decoder  ·  Copyright © Jerryfans 2022',
-                style: TextStyle(color: p.muted, fontSize: 12)),
+            Text(appName, style: TextStyle(color: p.muted, fontSize: 12)),
           ]),
         ]),
       )),

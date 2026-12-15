@@ -1,5 +1,5 @@
-name: mars_xlog_decoder_gui
-description: Desktop application for decoding Tencent Mars Xlog files on macOS and Windows.
+name: xlog_decoder
+description: XlogDecoder 是一款适用于 macOS 和 Windows 的腾讯 Mars Xlog 日志解码工具，支持拖拽批量解码、按天查看历史记录，并可自动用首选编辑器打开解码结果。
 publish_to: 'none'
 version: 1.3.1+4
 

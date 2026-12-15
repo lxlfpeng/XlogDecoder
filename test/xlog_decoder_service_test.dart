@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mars_xlog_decoder_gui/services/xlog_decoder_service.dart';
+import 'package:xlog_decoder/services/xlog_decoder_service.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

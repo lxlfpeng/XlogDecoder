@@ -5,19 +5,31 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/gestures.dart';
-import 'package:mars_xlog_decoder_gui/services/editor_service.dart';
-import 'package:mars_xlog_decoder_gui/app/models/log_editor.dart';
+import 'package:xlog_decoder/services/editor_service.dart';
+import 'package:xlog_decoder/app/models/log_editor.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:macos_ui/macos_ui.dart';
-import 'package:mars_xlog_decoder_gui/app/controllers/xlog_controller.dart';
-import 'package:mars_xlog_decoder_gui/main.dart';
-import 'package:mars_xlog_decoder_gui/services/file_service.dart';
+import 'package:xlog_decoder/app/controllers/xlog_controller.dart';
+import 'package:xlog_decoder/main.dart';
+import 'package:xlog_decoder/services/file_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  testWidgets('the app, home page and settings show XlogDecoder',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    expect(tester.widget<MacosApp>(find.byType(MacosApp)).title, 'XlogDecoder');
+    expect(find.text('XlogDecoder'), findsOneWidget);
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    expect(find.text('XlogDecoder'), findsOneWidget);
+  });
+
   testWidgets('Decoder controls fit before and after window resizing',
       (tester) async {
     SharedPreferences.setMockInitialValues({'KXlogSavePathKey': '/tmp'});

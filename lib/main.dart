@@ -1,15 +1,29 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:macos_ui/macos_ui.dart';
 import 'package:oktoast/oktoast.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app/bindings/xlog_binding.dart';
 import 'app/controllers/xlog_controller.dart';
 import 'app/views/home_page.dart';
+import 'app/widgets/feedback.dart';
+import 'core/app_info.dart';
+import 'services/windows_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  var importFailed = false;
+  if (Platform.isWindows) {
+    try {
+      await importWindowsSettings(await getApplicationSupportDirectory());
+    } on Exception {
+      importFailed = true;
+    }
+  }
   await windowManager.ensureInitialized();
   windowManager.waitUntilReadyToShow().then((_) async {
     await windowManager.setResizable(true);
@@ -18,6 +32,10 @@ Future<void> main() async {
     await windowManager.show();
   });
   runApp(const MyApp());
+  if (importFailed) {
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => showMessage('未能导入 Windows 设置，原有数据已保留'));
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -29,7 +47,7 @@ class MyApp extends StatelessWidget {
         child: GetBuilder<XlogController>(
           initState: (_) => XlogBinding().dependencies(),
           builder: (controller) => Obx(() => MacosApp(
-                title: 'Xlog Decoder',
+                title: appName,
                 themeMode: controller.themeMode,
                 debugShowCheckedModeBanner: false,
                 home: const HomePage(),

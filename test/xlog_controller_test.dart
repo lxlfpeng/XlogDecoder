@@ -3,14 +3,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mars_xlog_decoder_gui/app/controllers/xlog_controller.dart';
-import 'package:mars_xlog_decoder_gui/app/models/xlog_task.dart';
-import 'package:mars_xlog_decoder_gui/app/models/log_editor.dart';
-import 'package:mars_xlog_decoder_gui/services/editor_service.dart';
-import 'package:mars_xlog_decoder_gui/services/file_service.dart';
-import 'package:mars_xlog_decoder_gui/services/settings_service.dart';
-import 'package:mars_xlog_decoder_gui/services/task_history.dart';
-import 'package:mars_xlog_decoder_gui/services/xlog_decoder_service.dart';
+import 'package:xlog_decoder/app/controllers/xlog_controller.dart';
+import 'package:xlog_decoder/app/models/xlog_task.dart';
+import 'package:xlog_decoder/app/models/log_editor.dart';
+import 'package:xlog_decoder/services/editor_service.dart';
+import 'package:xlog_decoder/services/file_service.dart';
+import 'package:xlog_decoder/services/settings_service.dart';
+import 'package:xlog_decoder/services/task_history.dart';
+import 'package:xlog_decoder/services/xlog_decoder_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 

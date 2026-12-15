@@ -90,12 +90,11 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "mars_xlog_decoder_gui" "\0"
+            VALUE "FileDescription", "XlogDecoder" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "mars_xlog_decoder_gui" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2023 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "mars_xlog_decoder_gui.exe" "\0"
-            VALUE "ProductName", "mars_xlog_decoder_gui" "\0"
+            VALUE "InternalName", "XlogDecoder" "\0"
+            VALUE "OriginalFilename", "XlogDecoder.exe" "\0"
+            VALUE "ProductName", "XlogDecoder" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -21,13 +21,13 @@ jobs:
         run: flutter build windows --release
       - uses: actions/upload-artifact@v2
         with:
-          name: xlog_decoder_ui
+          name: XlogDecoder
           path: build/windows/runner/Release/
       - name: Archive Release
         uses: thedoctor0/zip-release@master
         with:
           type: 'zip'
-          filename: xlog_decoder_ui-${{github.ref_name}}-windows.zip
+          filename: XlogDecoder-${{github.ref_name}}-windows.zip
           directory: build/windows/runner/Release
       - name: Windows Release
         uses: softprops/action-gh-release@v1
@@ -35,4 +35,4 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.ACTION_TOKEN }}
         with:
-          files: build/windows/runner/Release/xlog_decoder_ui-${{github.ref_name}}-windows.zip
+          files: build/windows/runner/Release/XlogDecoder-${{github.ref_name}}-windows.zip

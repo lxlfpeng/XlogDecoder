@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../../core/app_info.dart';
 import '../../core/appearance.dart';
 import '../controllers/xlog_controller.dart';
 import '../widgets/feedback.dart';
@@ -89,7 +90,7 @@ class _HomePageState extends State<HomePage> {
                           color: Colors.white, size: 21),
                     ),
                     const SizedBox(width: 11),
-                    const Text('Xlog Decoder',
+                    const Text(appName,
                         style: TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w700,
