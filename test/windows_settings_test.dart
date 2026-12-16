@@ -11,11 +11,29 @@ void main() {
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('xlog-rename-');
-    current = await Directory(p.join(root.path, 'XlogDecoder')).create();
-    previous =
-        await Directory(p.join(root.path, 'mars_xlog_decoder_gui')).create();
+    current = await Directory(p.join(root.path, 'lxlfpeng', 'XlogDecoder'))
+        .create(recursive: true);
+    previous = await Directory(
+            p.join(root.path, 'com.example', 'mars_xlog_decoder_gui'))
+        .create(recursive: true);
   });
   tearDown(() => root.delete(recursive: true));
+
+  test('the most recent Windows product directory takes precedence', () async {
+    final renamed =
+        await Directory(p.join(previous.parent.path, 'XlogDecoder')).create();
+    await File(p.join(renamed.path, 'shared_preferences.json'))
+        .writeAsString('{"history":2}');
+    await File(p.join(previous.path, 'flutter_secure_storage.dat')).create();
+    await importWindowsSettings(current);
+    expect(
+        await File(p.join(current.path, 'shared_preferences.json'))
+            .readAsString(),
+        '{"history":2}');
+    expect(
+        await File(p.join(current.path, 'flutter_secure_storage.dat')).exists(),
+        isFalse);
+  });
 
   test(
       'first run imports only application settings without changing original files',

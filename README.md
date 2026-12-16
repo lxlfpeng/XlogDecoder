@@ -1,24 +1,34 @@
+<p align="center">
+  <img src="macos/Runner/Assets.xcassets/AppIcon.appiconset/icon-128.png" width="96" alt="蓝色波形和 xlog 标识">
+</p>
+
 # XlogDecoder
 
 XlogDecoder 是一款适用于 macOS 和 Windows 的腾讯 Mars Xlog 日志解码工具，支持拖拽批量解码、按天查看历史记录，并可自动用首选编辑器打开解码结果。
 
-## macOS 本地开发
+## 下载与安装
 
-在 macOS 12 或更高版本上安装 Flutter、Xcode 和 CocoaPods。项目已在 Flutter 3.10.5（Dart 3.0.5）、Xcode 27.2 和 CocoaPods 1.16.2 下验证。
+发布后可在 [GitHub Releases](https://github.com/lxlfpeng/XlogDecoder/releases) 下载对应平台的安装包和同名 `.sha256` 校验文件。
 
-在项目根目录运行
+| 平台 | 文件 | 安装方式 |
+| --- | --- | --- |
+| macOS 12 及以上，Apple Silicon 和 Intel | `*-macos-universal.dmg` | 打开镜像，将 XlogDecoder 拖到“应用程序” |
+| Windows 10 及以上，x64 | `*-windows-x64-setup.exe` | 按提示安装到当前用户目录，可选择创建桌面快捷方式 |
+| Windows x64 免安装版 | `*-windows-x64.zip` | 完整解压后运行 `XlogDecoder.exe`，保留同目录下的解码器、DLL 和 data 目录 |
 
-```bash
-flutter run -d macos
-```
+默认构建的 macOS 应用使用 Ad Hoc 签名，未经 Apple 公证。Windows 安装包未配置代码签名。系统可能提示来源未知或阻止运行。请核对下载来源和 SHA-256，遵循设备的安全策略。
 
-Flutter 会自动获取依赖并安装所需的 Pods。本地构建默认使用临时签名（Ad Hoc），无需配置 Apple 开发者团队。对外分发时请在 Xcode 中配置自己的签名证书和团队。
+## 界面预览
 
-运行 `flutter build macos --release` 可构建通用版。在本机的 Xcode 27.2 下，Flutter 3.10.5 调用 `lipo` 同时校验两种架构会失败。项目会先用内置解码器检查兼容性，仅在系统默认工具失败且 Command Line Tools 版本通过时，才在 Flutter 构建步骤中使用后者。
+拖入文件或文件夹后，可按天查看任务、筛选失败项，或直接用首选编辑器打开解码结果。截图中的文件名和任务均为示例。
 
-## Windows 本地开发
+![批量解码与按天分组的任务列表](docs/images/tasks.png)
 
-在配置好 Flutter Windows 桌面开发环境的电脑上，在项目根目录运行 `flutter run -d windows`。
+| 设置 | 关于 |
+| --- | --- |
+| ![设置首选编辑器和自动打开方式](docs/images/settings.png) | ![深色模式下的版本与构建号](docs/images/about.png) |
+
+点击窗口右上角的“关于”可查看当前版本和构建号、前往项目主页、查看已发布版本或反馈问题。按 `Esc` 返回上一页。
 
 ## 解码和输出
 
@@ -54,7 +64,7 @@ Flutter 会自动获取依赖并安装所需的 Pods。本地构建默认使用�
 | --- | --- | --- |
 | 选择文件 | `⌘ O` | `Ctrl O` |
 | 打开设置 | `⌘ ,` | `Ctrl ,` |
-| 返回解码页 | `Esc` | `Esc` |
+| 返回上一页 | `Esc` | `Esc` |
 
 ## 私钥和本地设置
 
@@ -70,3 +80,28 @@ macOS 版的 Bundle ID 为 `com.lxlfpeng.xlogdecoder`。应用通过 `flutter_se
 - `lib/services/` 封装文件选择、输出文件管理、持久化和 Rust 进程调用。
 - 图片放在 `assets/images/`。Xcode 和 CMake 分别从 `assets/binaries/macos/` 和 `assets/binaries/windows/` 复制对应解码器到主程序旁。
 - 在项目根目录执行 `flutter analyze` 和 `flutter test`。解码测试会生成临时日志，调用当前平台的 Rust 解码器。设置测试使用模拟存储。
+
+### 本地运行
+
+构建流程使用 Flutter 3.10.5（Dart 3.0.5）。在项目根目录运行对应平台的命令，Flutter 会获取依赖并在 macOS 上安装 Pods。
+
+| 平台 | 开发环境 | 启动命令 |
+| --- | --- | --- |
+| macOS | Xcode、CocoaPods | `flutter run -d macos` |
+| Windows | Visual Studio 2022，安装“使用 C++ 的桌面开发”工作负载 | `flutter run -d windows` |
+
+macOS 本地构建无需配置 Apple 开发者团队。已在 Xcode 27.2 和 CocoaPods 1.16.2 下验证。遇到 Flutter 3.10.5 与 Xcode 的多架构 `lipo` 校验兼容问题时，构建步骤会先用内置解码器探测，仅在系统默认工具失败且 Command Line Tools 版本通过时切换。
+
+### 制作安装包
+
+所有安装包和校验文件都输出到 `release_app/`。两个平台均从 `pubspec.yaml` 的 `version` 读取版本和构建号。
+
+- **macOS** 需要 Python 3 和 pip。运行 `bash tool/build_macos.sh`，脚本在 `build/` 下创建独立的 Python 环境并安装 dmgbuild，构建通用应用后生成 DMG。脚本会校验镜像、只读挂载，检查应用签名、版本、架构和应用程序目录链接。
+- **Windows** 需要 Inno Setup 6.3 或更高版本和 Visual Studio x64 C++ 运行库。使用 PowerShell 在项目根目录运行 `./tool/build_windows.ps1`，生成当前用户安装包与免安装 ZIP。若 Inno Setup 位于非默认位置，请将 `ISCC.exe` 所在目录加入 PATH。
+- **更新图标** 时替换 `assets/images/app_icon.png`（1024 × 1024 透明 PNG），在 macOS 上运行 `ruby tool/icons.rb`，一并提交生成的 macOS 图标集和 Windows ICO。
+
+### GitHub Actions 发布
+
+向 `main` 推送、提交以 `main` 为目标的 PR 或手动运行 [Desktop builds](.github/workflows/main.yml) 时，工作流在 macOS 和 Windows 上执行静态检查、测试和打包，并将产物上传到本次运行的 Artifacts。Windows 任务还会验证静默安装和卸载。
+
+发布时先更新 `pubspec.yaml` 中的版本与构建号并提交。推送与版本严格一致的标签才会创建 GitHub Release。例如 `1.3.1+4` 对应 `v1.3.1`，可用 `dart tool/version.dart v1.3.1` 在本地检查。两个平台的构建和产物校验全部通过后，工作流才会发布 DMG、安装 EXE、ZIP 和三个校验文件。仅发布任务使用仓库写入权限。

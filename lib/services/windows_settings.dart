@@ -4,17 +4,27 @@ import 'package:path/path.dart' as p;
 
 import '../core/app_info.dart';
 
-// On Windows, path_provider uses the executable's ProductName for this folder.
+// Windows stores app data under CompanyName/ProductName.
 // Keep the prior installation usable and never restore a key the user cleared.
 Future<void> importWindowsSettings(Directory current) async {
   if (p.basename(current.path) != appName || !await current.list().isEmpty) {
     return;
   }
-  final previous =
-      Directory(p.join(current.parent.path, 'mars_xlog_decoder_gui'));
-  if (!await previous.exists()) return;
-
+  final oldCompany = p.join(current.parent.parent.path, 'com.example');
   const names = ['shared_preferences.json', 'flutter_secure_storage.dat'];
+  // Never combine a newer preferences file with an older, possibly cleared key.
+  Directory? previous;
+  for (final product in [appName, 'mars_xlog_decoder_gui']) {
+    final candidate = Directory(p.join(oldCompany, product));
+    if (await File(p.join(candidate.path, '.settings-imported')).exists() ||
+        await File(p.join(candidate.path, names.first)).exists() ||
+        await File(p.join(candidate.path, names.last)).exists()) {
+      previous = candidate;
+      break;
+    }
+  }
+  if (previous == null) return;
+
   final created = <File>[];
   try {
     for (final name in names) {

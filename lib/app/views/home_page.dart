@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../../core/app_images.dart';
 import '../../core/app_info.dart';
 import '../../core/appearance.dart';
 import '../controllers/xlog_controller.dart';
 import '../widgets/feedback.dart';
+import 'about_page.dart';
 import 'settings_page.dart';
 import 'xlog_page.dart';
 
@@ -76,19 +78,7 @@ class _HomePageState extends State<HomePage> {
                         style: TextStyle(
                             fontSize: 18, fontWeight: FontWeight.w600)),
                   ] else ...[
-                    Container(
-                      height: 32,
-                      width: 32,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Color(0xff55a5ff), Color(0xff1262de)]),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: const Icon(CupertinoIcons.waveform,
-                          color: Colors.white, size: 21),
-                    ),
+                    Image.asset(AppImages.icon, width: 34, height: 34),
                     const SizedBox(width: 11),
                     const Text(appName,
                         style: TextStyle(
@@ -97,6 +87,10 @@ class _HomePageState extends State<HomePage> {
                             letterSpacing: -.45)),
                   ],
                   const Spacer(),
+                  ActionButton('关于',
+                      icon: CupertinoIcons.info_circle,
+                      onPressed: () => AboutPage.open(context)),
+                  const SizedBox(width: 6),
                   ActionButton('使用帮助',
                       icon: CupertinoIcons.question_circle,
                       onPressed: () => showInfo(context, '使用帮助',

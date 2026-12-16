@@ -15,6 +15,7 @@ import 'package:xlog_decoder/app/controllers/xlog_controller.dart';
 import 'package:xlog_decoder/main.dart';
 import 'package:xlog_decoder/services/file_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
@@ -28,6 +29,41 @@ void main() {
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
     expect(find.text('XlogDecoder'), findsOneWidget);
+  });
+
+  testWidgets(
+      'about reads installed version and returns to settings via Escape',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'appearance': 'dark'});
+    PackageInfo.setMockInitialValues(
+        appName: 'XlogDecoder',
+        packageName: 'com.lxlfpeng.xlogdecoder',
+        version: '3.2.1',
+        buildNumber: '19',
+        buildSignature: '');
+    await tester.binding.setSurfaceSize(const Size(760, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('关于'));
+    await tester.pumpAndSettle();
+    expect(find.text('版本 3.2.1（构建 19）'), findsOneWidget);
+    expect(find.text('项目主页').hitTestable(), findsOneWidget);
+    expect(find.text('版本发布').hitTestable(), findsOneWidget);
+    expect(find.text('反馈问题').hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('外观'), findsOneWidget);
+    await tester.tap(find.text('返回'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('关于'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('返回'));
+    await tester.pumpAndSettle();
+    expect(find.text('选择文件'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Decoder controls fit before and after window resizing',

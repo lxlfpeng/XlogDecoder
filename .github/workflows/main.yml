@@ -1,38 +1,102 @@
-name: Flutter CI
+name: Desktop builds
 
-on: push
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-
-  build-and-release-windows:
-    runs-on: windows-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: macos
+            arch: arm64
+          - os: windows-2022
+            platform: windows
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
-          architecture: x64
+          channel: stable
           flutter-version: '3.10.5'
-      - name: Install project dependencies
-        run: flutter pub get
-      - name: Enable windows build
-        run: flutter config --enable-windows-desktop
-      - name: Build artifacts
-        run: flutter build windows --release
-      - uses: actions/upload-artifact@v2
+          architecture: ${{ matrix.arch }}
+      - run: flutter config --enable-${{ matrix.platform }}-desktop
+      - run: flutter pub get
+      - name: Match release tag to pubspec
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        shell: bash
+        run: dart tool/version.dart "$GITHUB_REF_NAME"
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - name: Build and verify universal DMG
+        if: runner.os == 'macOS'
+        run: bash tool/build_macos.sh
+      - name: Build Windows installer and ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
+          }
+          ./tool/build_windows.ps1
+      - name: Check per-user installation and uninstall
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'XlogDecoder install'
+          $setup = Get-Item release_app/*-setup.exe
+          $flags = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          $install = Start-Process $setup.FullName -ArgumentList "$flags /DIR=`"$dir`"" -Wait -PassThru
+          if ($install.ExitCode) { throw 'Installation failed' }
+          foreach ($name in 'XlogDecoder.exe','xlog-decoder.exe','data/app.so','flutter_windows.dll') {
+            if (!(Test-Path "$dir/$name")) { throw "Missing installed file $name" }
+          }
+          $uninstall = Start-Process "$dir/unins000.exe" -ArgumentList $flags -Wait -PassThru
+          if ($uninstall.ExitCode -or (Test-Path "$dir/XlogDecoder.exe")) { throw 'Uninstall failed' }
+      - uses: actions/upload-artifact@v7
         with:
-          name: XlogDecoder
-          path: build/windows/runner/Release/
-      - name: Archive Release
-        uses: thedoctor0/zip-release@master
+          name: XlogDecoder-${{ matrix.platform }}
+          path: release_app/
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
         with:
-          type: 'zip'
-          filename: XlogDecoder-${{github.ref_name}}-windows.zip
-          directory: build/windows/runner/Release
-      - name: Windows Release
-        uses: softprops/action-gh-release@v1
-        if: startsWith(github.ref, 'refs/tags/')
+          pattern: XlogDecoder-*
+          path: packages
+          merge-multiple: true
+      - name: Check downloads and publish release
+        working-directory: packages
         env:
-          GITHUB_TOKEN: ${{ secrets.ACTION_TOKEN }}
-        with:
-          files: build/windows/runner/Release/XlogDecoder-${{github.ref_name}}-windows.zip
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          base="XlogDecoder-${GITHUB_REF_NAME#v}"
+          for suffix in macos-universal.dmg windows-x64-setup.exe windows-x64.zip; do
+            test -s "$base-$suffix"
+            sha256sum --check "$base-$suffix.sha256"
+          done
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --title "XlogDecoder ${GITHUB_REF_NAME}" ./*.dmg ./*.exe ./*.zip ./*.sha256
