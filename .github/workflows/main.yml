@@ -66,8 +66,29 @@ jobs:
           foreach ($name in 'XlogDecoder.exe','xlog-decoder.exe','data/app.so','flutter_windows.dll') {
             if (!(Test-Path "$dir/$name")) { throw "Missing installed file $name" }
           }
+          $app = Start-Process "$dir/XlogDecoder.exe" -PassThru -WorkingDirectory $dir
+          try {
+            if ($app.WaitForExit(5000)) { throw "Installed app exited early with $($app.ExitCode)" }
+          } finally {
+            if (!$app.HasExited) { Stop-Process -InputObject $app -Force; $app.WaitForExit() }
+          }
+          $portable = Join-Path $env:RUNNER_TEMP 'XlogDecoder portable'
+          Expand-Archive -Path (Get-Item release_app/*.zip).FullName -DestinationPath $portable
+          foreach ($name in 'XlogDecoder.exe','xlog-decoder.exe','data/app.so','flutter_windows.dll') {
+            if ((Get-FileHash "$dir/$name").Hash -ne (Get-FileHash "$portable/$name").Hash) {
+              throw "Portable file differs from installation: $name"
+            }
+          }
           $uninstall = Start-Process "$dir/unins000.exe" -ArgumentList $flags -Wait -PassThru
           if ($uninstall.ExitCode -or (Test-Path "$dir/XlogDecoder.exe")) { throw 'Uninstall failed' }
+      - name: Extract release notes for the tagged version
+        if: runner.os == 'macOS' && github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          awk -v version="${GITHUB_REF_NAME#v}" '
+            /^## / { if (found) exit; found = ($2 == version); next }
+            found { print }
+          ' CHANGELOG.md > release_app/release-notes.md
+          test -s release_app/release-notes.md
       - uses: actions/upload-artifact@v7
         with:
           name: XlogDecoder-${{ matrix.platform }}
@@ -98,5 +119,5 @@ jobs:
             test -s "$base-$suffix"
             sha256sum --check "$base-$suffix.sha256"
           done
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file release-notes.md \
             --title "XlogDecoder ${GITHUB_REF_NAME}" ./*.dmg ./*.exe ./*.zip ./*.sha256

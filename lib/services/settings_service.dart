@@ -117,12 +117,15 @@ class SettingsService {
   Future<bool> setEncryption(bool value) async =>
       (await _prefs).setBool(_encryption, value);
 
+  Future<void> get pendingKeyWrites => _writes;
+
   Future<bool> setPrivateKey(String value) {
     final result = _writes.then((_) async {
       final prefs = await _prefs;
       if (value.isEmpty) {
         if (prefs.containsKey(_key) && !await prefs.remove(_key)) return false;
         await _storage.delete(key: _key);
+        return await _storage.read(key: _key) == null;
       } else {
         await _storage.write(key: _key, value: value);
         if (await _storage.read(key: _key) != value) return false;

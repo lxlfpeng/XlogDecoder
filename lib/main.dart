@@ -31,10 +31,31 @@ Future<void> main() async {
     await windowManager.setSize(const Size(1024, 800));
     await windowManager.show();
   });
+  await windowManager.setPreventClose(true);
+  windowManager.addListener(_CloseHandler());
   runApp(const MyApp());
   if (importFailed) {
     WidgetsBinding.instance
         .addPostFrameCallback((_) => showMessage('未能导入 Windows 设置，原有数据已保留'));
+  }
+}
+
+class _CloseHandler extends WindowListener {
+  bool _closing = false;
+
+  @override
+  Future<void> onWindowClose() async {
+    if (_closing) return;
+    _closing = true;
+    try {
+      if (Get.isRegistered<XlogController>()) {
+        await Get.find<XlogController>()
+            .shutdown()
+            .timeout(const Duration(seconds: 5), onTimeout: () {});
+      }
+    } finally {
+      await windowManager.destroy();
+    }
   }
 }
 

@@ -11,6 +11,11 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
 
+  test('a silent secure storage deletion failure is reported', () async {
+    final settings = SettingsService(storage: _StickyStorage());
+    expect(await settings.setPrivateKey(''), isFalse);
+  });
+
   test(
       'invalid preference types fall back independently and preserve secure keys',
       () async {
@@ -90,6 +95,15 @@ class _UnavailableStorage extends Fake implements FlutterSecureStorage {
   dynamic noSuchMethod(Invocation invocation) {
     if (invocation.memberName == #read) return Future<String?>.value(null);
     if (invocation.memberName == #write) return Future<void>.value();
+    return super.noSuchMethod(invocation);
+  }
+}
+
+class _StickyStorage extends Fake implements FlutterSecureStorage {
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #read) return Future<String?>.value('ab' * 32);
+    if (invocation.memberName == #delete) return Future<void>.value();
     return super.noSuchMethod(invocation);
   }
 }

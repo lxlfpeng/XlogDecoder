@@ -8,7 +8,7 @@ XlogDecoder 是一款适用于 macOS 和 Windows 的腾讯 Mars Xlog 日志解�
 
 ## 下载与安装
 
-发布后可在 [GitHub Releases](https://github.com/lxlfpeng/XlogDecoder/releases) 下载对应平台的安装包和同名 `.sha256` 校验文件。
+在 [GitHub Releases](https://github.com/lxlfpeng/XlogDecoder/releases/latest) 下载对应平台的安装包和同名 `.sha256` 校验文件。版本变化见[更新日志](CHANGELOG.md)。
 
 | 平台 | 文件 | 安装方式 |
 | --- | --- | --- |
@@ -32,11 +32,11 @@ XlogDecoder 是一款适用于 macOS 和 Windows 的腾讯 Mars Xlog 日志解�
 
 ## 解码和输出
 
-点击拖放区选择文件，或点击“选择文件夹”批量添加。也可直接把 `.xlog` 文件和文件夹拖入主界面。文件夹只扫描第一层。勾选“加密日志”时，需要填写与写入端匹配的 64 位十六进制私钥。
+点击拖放区选择文件，或点击“选择文件夹”批量添加。也可直接把 `.xlog` 文件和文件夹拖入主界面。文件夹只扫描第一层，跳过其中的符号链接。勾选“加密日志”时，需要填写与写入端匹配的 64 位十六进制私钥。
 
 结果默认写入下载目录下的 `XlogOutput`。点击底部的“更改”可选择其他目录，在设置页中可以恢复默认目录。更改只影响新添加和重试的任务。点击“打开目录”查看当前输出目录，点击成功任务的“定位文件”可找到该任务的输出。
 
-例如，`app.xlog` 解码为 `app.xlog.log`，同名文件依次保存为 `app.xlog_1.log`、`app.xlog_2.log`。源文件旁不会额外写入副本。
+例如，`app.xlog` 解码为 `app.xlog.log`，同名文件依次保存为 `app.xlog_1.log`、`app.xlog_2.log`。解码时先在输出目录的隐藏子目录 `.xlogdecoder-*` 中写入临时文件，成功后重命名到最终路径。失败或取消会清理临时文件。强制结束进程、断电或磁盘无法写入时可能残留未完成的明文日志。
 
 批量任务串行运行，任务列表上方显示进度。添加新文件时，列表会退出“仅看失败”，展开当天记录并滚动到最新任务。点击“取消全部”会停止当前解码、清理未完成的输出并跳过等待中的任务。解码结束后，可点击“仅看失败”查看错误原因，调整私钥或输出目录后再重试。提示找不到源文件时，可将文件恢复到原路径后重试。
 
@@ -68,9 +68,9 @@ XlogDecoder 是一款适用于 macOS 和 Windows 的腾讯 Mars Xlog 日志解�
 
 ## 私钥和本地设置
 
-macOS 版的 Bundle ID 为 `com.lxlfpeng.xlogdecoder`。应用通过 `flutter_secure_storage` 保存私钥，macOS 使用登录钥匙串。输入完整的 64 位十六进制私钥后自动保存，清空输入框可删除保存的私钥。外观、加密开关、输出目录、打开偏好和解码历史使用 `SharedPreferences`。
+macOS 版的 Bundle ID 为 `com.lxlfpeng.xlogdecoder`。应用通过 `flutter_secure_storage` 保存私钥，macOS 使用登录钥匙串。输入完整的 64 位十六进制私钥后自动保存，清空输入框可删除保存的私钥，删除后会回读确认。外观、加密开关、输出目录、打开偏好和解码历史使用 `SharedPreferences`。
 
-如果本地偏好设置中已有私钥，应用会尝试将其迁移到安全存储。验证失败或两处私钥不一致时，应用会保留原值并显示提示，优先使用安全存储中的私钥。解码时，应用通过进程参数将私钥传给 Rust 解码器。点击“复制”会将私钥写入系统剪贴板。
+如果本地偏好设置中已有私钥，应用会尝试将其迁移到安全存储。验证失败或两处私钥不一致时，应用会保留原值并显示提示，优先使用安全存储中的私钥。解码时，应用通过进程参数将私钥传给 Rust 解码器，有权限读取进程参数的本地程序可能看到该私钥。点击“复制”会将私钥写入系统剪贴板。
 
 ## 开发与测试
 
@@ -102,6 +102,6 @@ macOS 本地构建无需配置 Apple 开发者团队。已在 Xcode 27.2 和 Coc
 
 ### GitHub Actions 发布
 
-向 `main` 推送、提交以 `main` 为目标的 PR 或手动运行 [Desktop builds](.github/workflows/main.yml) 时，工作流在 macOS 和 Windows 上执行静态检查、测试和打包，并将产物上传到本次运行的 Artifacts。Windows 任务还会验证静默安装和卸载。
+向 `main` 推送、提交以 `main` 为目标的 PR 或手动运行 [Desktop builds](.github/workflows/main.yml) 时，工作流在 macOS 和 Windows 上执行静态检查、测试和打包，并将产物上传到本次运行的 Artifacts。Windows 任务还会验证静默安装、程序启动、卸载和免安装包内容。
 
-发布时先更新 `pubspec.yaml` 中的版本与构建号并提交。推送与版本严格一致的标签才会创建 GitHub Release。例如 `1.3.1+4` 对应 `v1.3.1`，可用 `dart tool/version.dart v1.3.1` 在本地检查。两个平台的构建和产物校验全部通过后，工作流才会发布 DMG、安装 EXE、ZIP 和三个校验文件。仅发布任务使用仓库写入权限。
+发布时先更新 `pubspec.yaml` 中的版本与构建号，再在 `CHANGELOG.md` 顶部按现有格式写入本版变更并提交。推送与版本严格一致的标签才会创建 GitHub Release。例如 `1.0.0+1` 对应 `v1.0.0`，可用 `dart tool/version.dart v1.0.0` 在本地检查。两个平台的构建和产物校验全部通过后，工作流才会发布 DMG、安装 EXE、ZIP 和三个校验文件。仅发布任务使用仓库写入权限。

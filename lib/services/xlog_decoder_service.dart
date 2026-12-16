@@ -104,7 +104,7 @@ class XlogDecoderService {
       if (privateKey != null) ...['-p', privateKey],
       '-o',
       output.path,
-    ], cancellation);
+    ], cancellation ?? DecodeCancellation());
     cancellation?.check();
     if (result.exitCode != 0 || !await output.exists()) {
       throw const DecoderException('Xlog 解析失败，请检查日志文件和私钥');

@@ -49,7 +49,7 @@ class FileService {
       if (path.isEmpty) continue;
       if (await FileSystemEntity.isDirectory(path)) {
         // Only scan the selected directory, not its subdirectories.
-        await for (final entry in Directory(path).list()) {
+        await for (final entry in Directory(path).list(followLinks: false)) {
           if (entry is File) add(entry);
         }
       } else {
@@ -64,24 +64,42 @@ class FileService {
     if (!await input.exists()) {
       throw MissingFileException(input.path);
     }
-    final output = await _reserveOutput(directory, input);
+    // Keep incomplete plaintext out of the final path. Staging beside the
+    // destination also lets a large result be renamed without a second copy.
+    final staging = await directory.createTemp('.xlogdecoder-');
+    final partial = File(p.join(staging.path, 'result.partial'));
     try {
-      await write(output);
-      return output;
-    } catch (_) {
-      if (await output.exists()) await output.delete();
-      rethrow;
+      await write(partial);
+      final output = await _reserveOutput(directory, input);
+      try {
+        return await partial.rename(output.path);
+      } catch (_) {
+        await output.delete();
+        rethrow;
+      }
+    } finally {
+      if (await partial.exists()) await partial.delete();
+      await staging.delete();
     }
   }
 
-  // Reserve a fresh name even when two batches contain the same basename.
+  // Bound the hints for repeated names. Exclusive creation still arbitrates
+  // collisions with other processes, even if an earlier hint is stale.
+  final _nextSuffix = <String, int>{};
   Future<File> _reserveOutput(Directory directory, File input) async {
     final name = p.basename(input.path);
-    for (var i = 0;; i++) {
+    final base = p.join(directory.path, name);
+    final hint = _nextSuffix.remove(base) ?? 1;
+    for (var i = 0;; i = i == 0 ? hint : i + 1) {
       final suffix = i == 0 ? '' : '_$i';
       final file = File(p.join(directory.path, '$name$suffix.log'));
       try {
-        return await file.create(exclusive: true);
+        await file.create(exclusive: true);
+        if (_nextSuffix.length >= 128) {
+          _nextSuffix.remove(_nextSuffix.keys.first);
+        }
+        _nextSuffix[base] = i + 1;
+        return file;
       } on PathExistsException {
         continue;
       }
@@ -93,7 +111,7 @@ class FileService {
       throw MissingFileException(item.path);
     }
     if (Platform.isMacOS) {
-      final result = await Process.run('open', [
+      final result = await Process.run('/usr/bin/open', [
         if (item is File) '-R',
         item.path,
       ]);

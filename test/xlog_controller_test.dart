@@ -53,6 +53,45 @@ void main() {
     await temp.delete(recursive: true);
   });
 
+  test('a failed decode never exposes partial content under a final name',
+      () async {
+    final input = await File(p.join(temp.path, 'log.xlog')).create();
+    final directory = await files.ensureOutput(null);
+    await expectLater(
+        files.writeOutput(directory, input, (partial) async {
+          await partial.writeAsString('private');
+          expect(await File(p.join(directory.path, 'log.xlog.log')).exists(),
+              isFalse);
+          throw const FileSystemException('failed');
+        }),
+        throwsA(isA<FileSystemException>()));
+    expect(await directory.list().isEmpty, isTrue);
+  });
+
+  test('directory import skips links outside the selected folder', () async {
+    final input = await File(p.join(temp.path, 'external.xlog')).create();
+    final directory = await Directory(p.join(temp.path, 'selected')).create();
+    await Link(p.join(directory.path, 'linked.xlog')).create(input.path);
+    expect(await files.collect([directory.path]), isEmpty);
+    expect(await files.collect([input.path]), hasLength(1));
+  }, skip: Platform.isWindows);
+
+  test('window shutdown cancels running jobs and waits for output cleanup',
+      () async {
+    final input = await File(p.join(temp.path, 'log.xlog')).writeAsString('ok');
+    await controller.setEncryption(false);
+    final decoding = Completer<void>();
+    beforeDecode = () => decoding.complete();
+    final job = controller.addPaths([input.path]);
+    await decoding.future;
+    await controller.shutdown();
+    await job;
+    expect(await (await files.defaultOutput()).list().isEmpty, isTrue);
+    expect((await TaskHistory().load()).single.status, TaskStatus.cancelled);
+    await controller.addPaths([input.path]);
+    expect(calls, hasLength(1));
+  });
+
   test(
       'restart restores outputs and failed counts without reopening logs or saving content',
       () async {

@@ -45,6 +45,34 @@ class XlogController extends GetxController {
   final ValueChanged<String> onError;
   late final Future<void> ready;
   final _tasks = <XlogTask>[].obs;
+  final _byDay = <DateTime, List<XlogTask>>{};
+  void _append(Iterable<XlogTask> tasks) {
+    _tasks.addAll(tasks);
+    for (final task in tasks) {
+      (_byDay[task.day] ??= []).add(task);
+    }
+  }
+
+  // GetX 4 keeps an empty group keyed by the task after the row is unmounted.
+  // Release it only after the last listener, including overlapping rebuilds.
+  final _rowListeners = <XlogTask, int>{};
+  @override
+  VoidCallback addListenerId(Object? key, VoidCallback listener) {
+    final remove = super.addListenerId(key, listener);
+    if (key is! XlogTask) return remove;
+    _rowListeners.update(key, (n) => n + 1, ifAbsent: () => 1);
+    return () {
+      remove();
+      final remaining = _rowListeners[key]! - 1;
+      if (remaining == 0) {
+        _rowListeners.remove(key);
+        disposeId(key);
+      } else {
+        _rowListeners[key] = remaining;
+      }
+    };
+  }
+
   UnmodifiableListView<XlogTask> get tasks => UnmodifiableListView(_tasks);
   final _appearance = Rxn<ThemeMode>();
   ThemeMode get themeMode => _appearance.value ?? ThemeMode.system;
@@ -97,7 +125,7 @@ class XlogController extends GetxController {
     try {
       final history = await _history.load();
       if (isClosed) return;
-      _tasks.addAll(history);
+      _append(history);
       _failed = history.where((task) => task.status == TaskStatus.fail).length;
     } on Exception {
       _error('读取解码历史失败');
@@ -109,9 +137,11 @@ class XlogController extends GetxController {
   Future<void> _saveHistory(Set<DateTime>? days) {
     _writes = _writes.then((_) async {
       try {
-        if (await (days == null
+        final saved = await (days == null
             ? _history.clear()
-            : _history.save(_tasks, days))) return;
+            : _history.save(
+                days.expand((day) => _byDay[day] ?? const <XlogTask>[]), days));
+        if (saved) return;
       } on Exception {
         // A storage failure must not mark a decoded file as failed.
       }
@@ -284,12 +314,12 @@ class XlogController extends GetxController {
     final batch =
         inputs.map((file) => XlogTask(file, createdAt: createdAt)).toList();
     _submissionId++;
-    _tasks.addAll(batch);
+    _append(batch);
     await _enqueue(batch);
   }
 
   Future<void> retryFailed() async {
-    if (isClosed || _remaining != 0 || _failed == 0) return;
+    if (isClosed || _token.cancelled || _remaining != 0 || _failed == 0) return;
     final batch = _tasks.where((t) => t.status == TaskStatus.fail).toList();
     for (final task in batch) {
       task.retry();
@@ -353,7 +383,11 @@ class XlogController extends GetxController {
               privateKey: key, cancellation: token);
           token.check();
         });
-        if (token.cancelled) return;
+        if (token.cancelled) {
+          // Cancellation can arrive during the final filesystem rename.
+          await output.delete();
+          return;
+        }
         task.finish(output);
       } on Exception catch (e) {
         if (token.cancelled) return;
@@ -393,10 +427,14 @@ class XlogController extends GetxController {
     if (isClosed || _remaining != 0) return;
     if (day == null) {
       _tasks.clear();
+      _byDay.clear();
       _failed = 0;
     } else {
-      _tasks.removeWhere(
-          (t) => t.day == day && (!failedOnly || t.status == TaskStatus.fail));
+      bool remove(XlogTask task) =>
+          task.day == day && (!failedOnly || task.status == TaskStatus.fail);
+      _tasks.removeWhere(remove);
+      _byDay[day]?.removeWhere(remove);
+      if (_byDay[day]?.isEmpty == true) _byDay.remove(day);
       _failed = _tasks.where((t) => t.status == TaskStatus.fail).length;
     }
     _total = 0;
@@ -417,6 +455,17 @@ class XlogController extends GetxController {
     _remaining = 0;
     update([...pending, progressId]);
     if (pending.isNotEmpty) _saveHistory(pending.map((t) => t.day).toSet());
+  }
+
+  // Stop accepting new submissions and let pending disk writes settle.
+  Future<void> shutdown() async {
+    if (isClosed) return;
+    cancelAll();
+    _token.cancel();
+    await _tail;
+    await _writes;
+    await _settings.pendingKeyWrites;
+    _privateKey = '';
   }
 
   @override

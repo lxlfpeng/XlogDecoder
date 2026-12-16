@@ -28,9 +28,18 @@ venv="$PWD/build/dmg-venv"
 mkdir -p release_app
 stage=$(mktemp -d "$PWD/build/dmg.XXXXXXXX")
 mount="$stage/volume"
+detach_volume() {
+  # Spotlight may briefly hold files open just after attachment.
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    if hdiutil detach "$mount"; then return 0; fi
+    sleep "$attempt"
+  done
+  return 1
+}
 cleanup() {
   if [[ -d "$mount" ]]; then
-    hdiutil detach "$mount" || return 1
+    detach_volume || return 1
   fi
   rm -rf "$stage"
 }
@@ -41,7 +50,7 @@ hdiutil verify "$stage/$name"
 hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$stage/$name"
 [[ "$(readlink "$mount/Applications")" == /Applications ]]
 check_app "$mount/XlogDecoder.app"
-hdiutil detach "$mount"
+detach_volume
 mv "$stage/$name" release_app/
 cd release_app
 shasum -a 256 "$name" | tee "$name.sha256"
