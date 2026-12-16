@@ -34,8 +34,7 @@ class XlogTaskCell extends StatelessWidget {
           CupertinoIcons.checkmark_circle_fill
         ),
     };
-    final detail = task.error ?? task.input.absolute.parent.path;
-    final output = task.output;
+    final detail = task.error ?? task.displayFile.absolute.parent.path;
     final info = Row(children: [
       Container(
         decoration: BoxDecoration(
@@ -85,13 +84,6 @@ class XlogTaskCell extends StatelessWidget {
         ]),
       ),
     ]);
-    if (output != null) return TaskOutputActions(output: output, child: info);
-    return Padding(
-      padding: TaskOutputActions.padding,
-      child: Row(children: [
-        Expanded(child: info),
-        const SizedBox(width: TaskOutputActions.width),
-      ]),
-    );
+    return TaskOutputActions(task: task, child: info);
   }
 }

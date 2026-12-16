@@ -53,6 +53,99 @@ void main() {
     await temp.delete(recursive: true);
   });
 
+  test(
+      'renaming moves only the result and persists the new display name and path',
+      () async {
+    final input =
+        await File(p.join(temp.path, 'input.xlog')).writeAsString('ok');
+    await controller.setEncryption(false);
+    await controller.addPaths([input.path]);
+    final task = controller.tasks.single;
+    final original = task.output!;
+    expect(
+        await controller.renameTask(task, p.basename(original.path)), isNull);
+    expect(task.fileName, 'input.xlog');
+    expect(await controller.renameTask(task, ' 周一 10.30 '), isNull);
+    expect(await original.exists(), isFalse);
+    expect(task.output!.path, p.join(original.parent.path, '周一 10.30.log'));
+    expect(await task.output!.readAsString(), 'ok');
+    expect(await controller.renameTask(task, 'final.log'), isNull);
+    expect(await input.readAsString(), 'ok');
+    final restored = (await TaskHistory().load()).single;
+    expect(restored.fileName, 'final.log');
+    expect(restored.output!.path, p.join(original.parent.path, 'final.log'));
+    expect(restored.input.path, input.path);
+    expect(await restored.output!.readAsString(), 'ok');
+    expect(restored.createdAt, task.createdAt);
+  });
+
+  test(
+      'invalid names, collisions and missing results keep the saved path intact',
+      () async {
+    final input = await File(p.join(temp.path, 'a.xlog')).writeAsString('ok');
+    await controller.setEncryption(false);
+    await controller.addPaths([input.path]);
+    final task = controller.tasks.single;
+    final output = task.output!;
+    final other = await File(p.join(output.parent.path, 'taken.log'))
+        .writeAsString('keep');
+    for (final name in [
+      ' ',
+      '.log',
+      '..',
+      '../escape',
+      r'..\escape',
+      'a:b',
+      'NUL',
+      'taken'
+    ]) {
+      expect(await controller.renameTask(task, name), isNotNull, reason: name);
+    }
+    expect(await other.readAsString(), 'keep');
+    expect(await output.readAsString(), 'ok');
+    await output.delete();
+    expect(await controller.renameTask(task, 'new'), contains('找不到'));
+    expect(task.output!.path, output.path);
+    expect((await TaskHistory().load()).single.output!.path, output.path);
+    expect(await output.parent.list().length, 1);
+  });
+
+  test(
+      'delete only the selected attempt, keeping both logs and the failed count correct',
+      () async {
+    final input =
+        await File(p.join(temp.path, 'same.xlog')).writeAsString('bad');
+    await controller.setEncryption(false);
+    await controller.addPaths([input.path]);
+    await input.writeAsString('ok');
+    await controller.addPaths([input.path]);
+    final failed = controller.tasks.first;
+    final success = controller.tasks.last;
+    final output = success.output!;
+    await controller.deleteTask(failed);
+    await controller.deleteTask(failed);
+    expect(controller.failed, 0);
+    expect(controller.tasks.single, same(success));
+    expect((await TaskHistory().load()).single.output!.path, output.path);
+    await controller.deleteTask(success);
+    expect(controller.tasks, isEmpty);
+    expect(await TaskHistory().load(), isEmpty);
+    expect(await input.readAsString(), 'ok');
+    expect(await output.readAsString(), 'ok');
+  });
+
+  test('an active task cannot be deleted while the decoder owns it', () async {
+    final input =
+        await File(p.join(temp.path, 'active.xlog')).writeAsString('ok');
+    await controller.setEncryption(false);
+    beforeDecode = () {
+      controller.deleteTask(controller.tasks.first);
+      expect(controller.tasks, hasLength(1));
+    };
+    await controller.addPaths([input.path]);
+    expect(controller.tasks.single.status, TaskStatus.success);
+  });
+
   test('a failed decode never exposes partial content under a final name',
       () async {
     final input = await File(p.join(temp.path, 'log.xlog')).create();

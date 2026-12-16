@@ -55,7 +55,7 @@ class TaskHistory {
         case 'success':
           final output = data['output'];
           if (output is! String || !_validPath(output, '.log')) return null;
-          task.finish(File(output));
+          task.finish(File(output), renamed: data['renamed'] == true);
         case 'fail':
           task.finish(null);
         case 'cancelled':
@@ -78,6 +78,7 @@ class TaskHistory {
         'input': task.input.absolute.path,
         'createdAt': task.createdAt.toIso8601String(),
         'status': task.status.name,
+        if (task.renamed) 'renamed': true,
         if (task.output != null) 'output': task.output!.absolute.path,
       }));
     }

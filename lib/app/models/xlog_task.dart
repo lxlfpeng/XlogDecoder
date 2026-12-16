@@ -14,7 +14,13 @@ class XlogTask {
       "${createdAt.hour.toString().padLeft(2, '0')}:${createdAt.minute.toString().padLeft(2, '0')}";
 
   final File input;
-  String get fileName => p.basename(input.path);
+  bool _renamed = false;
+  bool get renamed => _renamed;
+  File get displayFile => _renamed ? _output! : input;
+  String get fileName => p.basename(displayFile.path);
+  bool get canDelete =>
+      status != TaskStatus.queued && status != TaskStatus.processing;
+
   TaskStatus _status = TaskStatus.queued;
   TaskStatus get status => _status;
   File? _output;
@@ -32,7 +38,8 @@ class XlogTask {
 
   void cancel() => _status = TaskStatus.cancelled;
 
-  void finish(File? result, {String? error}) {
+  void finish(File? result, {String? error, bool renamed = false}) {
+    _renamed = renamed && result != null;
     _error = error;
     _output = result;
     _status = result == null ? TaskStatus.fail : TaskStatus.success;

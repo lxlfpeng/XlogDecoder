@@ -12,6 +12,7 @@ import '../widgets/feedback.dart';
 import '../widgets/decoder_settings.dart';
 import '../widgets/editor_settings.dart';
 import '../widgets/task_footer.dart';
+import '../widgets/update_controls.dart';
 
 class SettingsPage extends GetView<XlogController> {
   const SettingsPage({super.key});
@@ -44,17 +45,26 @@ class SettingsPage extends GetView<XlogController> {
               note: '双击成功任务使用首选程序，右键“打开方式”可临时换用其他应用。“包括批量”会在每批结束后打开该批所有成功文件。',
               child: EditorSettings()),
           _Section('软件更新',
-              note: '每天自动检查一次 GitHub 正式版。关闭后仍可在“关于”中手动检查。',
-              child: Row(children: [
-                const Expanded(child: Text('自动检查更新')),
-                Obx(() => MacosSwitch(
-                    value: updates.enabled.value,
-                    semanticLabel: '自动检查更新',
-                    onChanged: (value) async {
-                      if (!await updates.setAutomatic(value)) {
-                        showMessage('更新设置未能保存，仅本次运行有效');
-                      }
-                    })),
+              note: '每天自动检查一次 GitHub 正式版。关闭自动检查后，仍可手动检查更新。',
+              child: Column(children: [
+                const Row(children: [
+                  Text('当前版本'),
+                  SizedBox(width: 16),
+                  Expanded(child: InstalledVersion()),
+                  CheckForUpdatesButton(),
+                ]),
+                Divider(height: 28, color: p.border),
+                Row(children: [
+                  const Expanded(child: Text('自动检查更新')),
+                  Obx(() => MacosSwitch(
+                      value: updates.enabled.value,
+                      semanticLabel: '自动检查更新',
+                      onChanged: (value) async {
+                        if (!await updates.setAutomatic(value)) {
+                          showMessage('更新设置未能保存，仅本次运行有效');
+                        }
+                      })),
+                ]),
               ])),
           const SizedBox(height: 8),
           Row(children: [

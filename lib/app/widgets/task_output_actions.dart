@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/material.dart';
@@ -9,19 +7,18 @@ import 'package:macos_ui/macos_ui.dart';
 import '../../core/appearance.dart';
 import '../controllers/xlog_controller.dart';
 import '../models/log_editor.dart';
+import '../models/xlog_task.dart';
+import 'clear_history_dialog.dart';
 import 'feedback.dart';
+import 'rename_task_dialog.dart';
 
 class TaskOutputActions extends GetView<XlogController> {
-  const TaskOutputActions(
-      {super.key, required this.output, required this.child});
+  const TaskOutputActions({super.key, required this.task, required this.child});
 
   static const width = 260.0;
   static const padding = EdgeInsets.symmetric(horizontal: 4, vertical: 12);
-  final File output;
+  final XlogTask task;
   final Widget child;
-
-  void _open() => controller.openLog(output);
-  void _reveal() => controller.openOutput(output);
 
   @override
   Widget build(BuildContext context) {
@@ -42,16 +39,61 @@ class TaskOutputActions extends GetView<XlogController> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
-    return Obx(() {
-      final preferred = controller.editor;
-      final path = controller.customPath;
-      final label = preferred.openLabel(path);
+    Widget menu({required Widget child, List<Widget> items = const []}) {
       return MenuAnchor(
         anchorTapClosesMenu: true,
         style: menuStyle,
         menuChildren: [
+          ...items,
+          if (items.isNotEmpty) Divider(height: 9, color: p.border),
           MenuItemButton(
-              style: itemStyle, onPressed: _open, child: _menuText(label)),
+            style: itemStyle,
+            onPressed: () async {
+              if (!context.mounted) return;
+              final actions = controller;
+              if (await confirmDeleteTask(context, task.fileName)) {
+                await actions.deleteTask(task);
+              }
+            },
+            child: Text('删除该条记录', style: TextStyle(color: p.danger)),
+          ),
+        ],
+        // Listen before the row's buttons compete for secondary taps.
+        builder: (_, menu, child) => Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (event) {
+            if (event.buttons == kSecondaryMouseButton) {
+              menu.open(position: event.localPosition);
+            }
+          },
+          child: child,
+        ),
+        child: child,
+      );
+    }
+
+    final output = task.output;
+    if (output == null) {
+      final row = Padding(
+        padding: padding,
+        child: Row(children: [
+          Expanded(child: child),
+          const SizedBox(width: width),
+        ]),
+      );
+      return task.canDelete ? menu(child: row) : row;
+    }
+
+    void open() => controller.openLog(output);
+    void reveal() => controller.openOutput(output);
+    return Obx(() {
+      final preferred = controller.editor;
+      final path = controller.customPath;
+      final label = preferred.openLabel(path);
+      return menu(
+        items: [
+          MenuItemButton(
+              style: itemStyle, onPressed: open, child: _menuText(label)),
           SubmenuButton(
             style: itemStyle,
             menuStyle: menuStyle,
@@ -79,29 +121,28 @@ class TaskOutputActions extends GetView<XlogController> {
             child: const Text('打开方式'),
           ),
           MenuItemButton(
-              style: itemStyle, onPressed: _reveal, child: const Text('定位文件')),
+              style: itemStyle, onPressed: reveal, child: const Text('定位文件')),
           MenuItemButton(
               style: itemStyle,
               onPressed: () => copyText(output.path),
               child: const Text('复制文件路径')),
+          MenuItemButton(
+            style: itemStyle,
+            onPressed: () {
+              if (context.mounted) {
+                showRenameTaskDialog(context, controller, task);
+              }
+            },
+            child: const Text('重命名'),
+          ),
         ],
-        // Listen before the row's buttons compete for secondary taps.
-        builder: (_, menu, child) => Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (event) {
-            if (event.buttons == kSecondaryMouseButton) {
-              menu.open(position: event.localPosition);
-            }
-          },
-          child: child,
-        ),
         child: Padding(
           padding: padding,
           child: Row(children: [
             Expanded(
                 child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onDoubleTap: _open,
+              onDoubleTap: open,
               child: child,
             )),
             SizedBox(
@@ -113,13 +154,13 @@ class TaskOutputActions extends GetView<XlogController> {
                           child: ActionButton(label,
                               color: p.accent,
                               icon: CupertinoIcons.arrow_up_right_square,
-                              onPressed: _open))),
+                              onPressed: open))),
                   MacosTooltip(
                       message: output.path,
                       child: ActionButton('定位文件',
                           color: p.accent,
                           icon: CupertinoIcons.folder,
-                          onPressed: _reveal)),
+                          onPressed: reveal)),
                 ])),
           ]),
         ),

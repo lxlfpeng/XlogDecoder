@@ -1,15 +1,12 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/app_images.dart';
 import '../../core/app_info.dart';
 import '../../core/appearance.dart';
-import '../controllers/update_controller.dart';
 import '../widgets/feedback.dart';
-import '../widgets/update_dialog.dart';
+import '../widgets/update_controls.dart';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -20,7 +17,6 @@ class AboutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final updates = Get.find<UpdateController>();
     void back() => Navigator.of(context).pop();
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): back},
@@ -60,21 +56,7 @@ class AboutPage extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                             letterSpacing: -.6)),
                     const SizedBox(height: 6),
-                    FutureBuilder<PackageInfo>(
-                        future: PackageInfo.fromPlatform(),
-                        builder: (context, snapshot) {
-                          final info = snapshot.data;
-                          if (info == null) {
-                            return Text(
-                                snapshot.hasError ? '暂时无法读取版本信息' : '正在读取版本…',
-                                style: TextStyle(color: p.subtle));
-                          }
-                          final build = info.buildNumber.isEmpty
-                              ? ''
-                              : '（构建 ${info.buildNumber}）';
-                          return Text('版本 ${info.version}$build',
-                              style: TextStyle(color: p.subtle, fontSize: 13));
-                        }),
+                    const InstalledVersion(showBuild: true),
                     const SizedBox(height: 20),
                     Text('在本机批量解码腾讯 Mars Xlog 日志，用首选编辑器查看结果。',
                         style: TextStyle(color: p.subtle)),
@@ -84,13 +66,7 @@ class AboutPage extends StatelessWidget {
                         runSpacing: 8,
                         alignment: WrapAlignment.center,
                         children: [
-                          Obx(() => ActionButton(
-                              updates.checking.value ? '检查中…' : '检查更新',
-                              filled: true,
-                              icon: CupertinoIcons.arrow_clockwise,
-                              onPressed: updates.checking.value
-                                  ? null
-                                  : () => checkForUpdates(context))),
+                          const CheckForUpdatesButton(),
                           ActionButton('项目主页',
                               outlined: true,
                               icon: CupertinoIcons.globe,

@@ -422,9 +422,62 @@ class XlogController extends GetxController {
     if (outputs.isNotEmpty) await _openLogs(outputs, editor);
   }
 
+  Future<String?>? _renaming;
+
+  // The rename dialog stays open for validation and filesystem errors.
+  Future<String?> renameTask(XlogTask task, String name) async {
+    final output = task.output;
+    if (isClosed ||
+        _token.cancelled ||
+        output == null ||
+        _byDay[task.day]?.contains(task) != true) {
+      return '该记录已失效';
+    }
+    if (_renaming != null) return '正在重命名，请稍后再试';
+    try {
+      _renaming = _renameOutput(task, output, name);
+      return await _renaming;
+    } finally {
+      _renaming = null;
+    }
+  }
+
+  Future<String?> _renameOutput(XlogTask task, File output, String name) async {
+    try {
+      final result = await _files.renameOutput(output, name);
+      if (result.path == output.path) return null;
+      task.finish(result, renamed: true);
+      if (!isClosed) update([task]);
+      await _saveHistory({task.day});
+      return null;
+    } on FormatException catch (e) {
+      return e.message;
+    } on PathExistsException {
+      return '已存在同名文件，请换一个名称';
+    } on MissingFileException {
+      return '找不到解码结果，请确认文件是否已移动或删除';
+    } on FileSystemException {
+      return '重命名失败，请检查文件名、文件占用和目录权限';
+    }
+  }
+
+  Future<void> deleteTask(XlogTask task) async {
+    if (isClosed ||
+        _renaming != null ||
+        !task.canDelete ||
+        !_tasks.remove(task)) return;
+    final day = _byDay[task.day]!;
+    day.remove(task);
+    if (day.isEmpty) _byDay.remove(task.day);
+    if (task.status == TaskStatus.fail) _failed--;
+    if (_remaining == 0) _total = 0;
+    update([progressId]);
+    await _saveHistory({task.day});
+  }
+
   // This action only forgets rows. Files on disk are never removed.
   Future<void> clearTasks({DateTime? day, bool failedOnly = false}) async {
-    if (isClosed || _remaining != 0) return;
+    if (isClosed || _remaining != 0 || _renaming != null) return;
     if (day == null) {
       _tasks.clear();
       _byDay.clear();
@@ -463,6 +516,7 @@ class XlogController extends GetxController {
     cancelAll();
     _token.cancel();
     await _tail;
+    await _renaming;
     await _writes;
     await _settings.pendingKeyWrites;
     _privateKey = '';

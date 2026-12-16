@@ -25,6 +25,17 @@ Future<bool> confirmClearHistory(
     scope = '$date\n将清除 $count 条$kind。';
   }
 
+  return _confirm(context,
+      title: title, scope: scope, confirmLabel: day == null ? '清空全部' : '清除');
+}
+
+Future<bool> confirmDeleteTask(BuildContext context, String name) =>
+    _confirm(context, title: '删除该条记录？', scope: name, confirmLabel: '删除');
+
+Future<bool> _confirm(BuildContext context,
+    {required String title,
+    required String scope,
+    required String confirmLabel}) async {
   final result = await showMacosAlertDialog<bool>(
     context: context,
     useRootNavigator: false,
@@ -47,11 +58,17 @@ Future<bool> confirmClearHistory(
             title: Text(title,
                 style:
                     const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            message: Text('$scope\n\n此操作无法撤销。\n不会删除源文件和解码结果。',
-                style: const TextStyle(
-                    fontWeight: FontWeight.normal, fontSize: 13)),
+            message: DefaultTextStyle.merge(
+              style:
+                  const TextStyle(fontWeight: FontWeight.normal, fontSize: 13),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(scope, maxLines: 3, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 14),
+                const Text('此操作无法撤销。\n不会删除源文件和解码结果。'),
+              ]),
+            ),
             secondaryButton: _button('取消', cancel, cancel: true),
-            primaryButton: _button(day == null ? '清空全部' : '清除', confirm),
+            primaryButton: _button(confirmLabel, confirm),
           ),
         ),
       );

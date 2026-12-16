@@ -534,6 +534,70 @@ void main() {
   });
 
   testWidgets(
+      'right-click renames a successful result and deletes only after confirmation',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final (controller, editors) = await _pumpSuccessfulTask(tester);
+    await _rightClick(tester, '成功');
+    expect(find.text('删除该条记录'), findsOneWidget);
+    await tester.tap(find.text('重命名'));
+    await tester.pumpAndSettle();
+    final field = find.descendant(
+        of: find.byType(MacosAlertDialog),
+        matching: find.byType(MacosTextField));
+    expect(
+        tester.widget<MacosTextField>(field).controller!.text, 'renamed_1.log');
+    await tester.enterText(field, 'taken.log');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('同名文件'), findsOneWidget);
+    await tester.enterText(field, '周报.log');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.byType(MacosAlertDialog), findsNothing);
+    expect(find.text('周报.log'), findsOneWidget);
+    await tester.tap(find.text('打开文件'));
+    await tester.pumpAndSettle();
+    expect(editors.calls.single, (LogEditor.system, '周报.log'));
+
+    for (final action in ['取消', '删除']) {
+      await _rightClick(tester, '周报.log');
+      await tester.tap(find.text('删除该条记录'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('不会删除源文件和解码结果'), findsOneWidget);
+      expect(controller.tasks, hasLength(1));
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+    }
+    expect(controller.tasks, isEmpty);
+    expect(find.text('周报.log'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('failed rows allow deletion without offering output actions',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final files = _RetryFiles()..retry.complete(File('b.log'));
+    Get.lazyPut(() => XlogController(onError: (_) {}, files: files));
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    final controller = Get.find<XlogController>();
+    await controller.addPaths(['a.xlog', 'b.xlog']);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('仅看失败'));
+    await tester.pumpAndSettle();
+    await _rightClick(tester, 'a.xlog');
+    expect(find.text('重命名'), findsNothing);
+    expect(find.text('打开方式'), findsNothing);
+    await tester.tap(find.text('删除该条记录'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    expect(controller.failed, 0);
+    expect(find.text('a.xlog'), findsNothing);
+    expect(find.text('b.xlog'), findsOneWidget);
+  });
+
+  testWidgets(
       'open-with submenu uses a temporary editor without updating preferences',
       (tester) async {
     SharedPreferences.setMockInitialValues(
@@ -665,6 +729,13 @@ void main() {
   });
 }
 
+Future<void> _rightClick(WidgetTester tester, String label) async {
+  final mouse = await tester.startGesture(tester.getCenter(find.text(label)),
+      buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
+  await mouse.up();
+  await tester.pumpAndSettle();
+}
+
 Future<(XlogController, _TestEditors)> _pumpSuccessfulTask(
     WidgetTester tester) async {
   final files = _RetryFiles()..first = false;
@@ -681,6 +752,12 @@ Future<(XlogController, _TestEditors)> _pumpSuccessfulTask(
 }
 
 class _RetryFiles extends FileService {
+  @override
+  Future<File> renameOutput(File source, String value) async {
+    if (value == 'taken.log') throw PathExistsException(value, const OSError());
+    return File(value);
+  }
+
   @override
   Future<List<String>> pickLogs() async => ['picked.xlog'];
 

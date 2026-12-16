@@ -71,15 +71,46 @@ class FileService {
     try {
       await write(partial);
       final output = await _reserveOutput(directory, input);
-      try {
-        return await partial.rename(output.path);
-      } catch (_) {
-        await output.delete();
-        rethrow;
-      }
+      return await _moveToReserved(partial, output);
     } finally {
       if (await partial.exists()) await partial.delete();
       await staging.delete();
+    }
+  }
+
+  Future<File> renameOutput(File source, String value) async {
+    final name = value.trim();
+    final stem = name.toLowerCase().endsWith('.log')
+        ? name.substring(0, name.length - 4)
+        : name;
+    if (stem.trim().isEmpty) throw const FormatException('请输入文件名');
+    if (stem == '.' ||
+        stem == '..' ||
+        RegExp(r'[<>:"/\\|?*\x00-\x1f]').hasMatch(stem) ||
+        RegExp(r'^(con|prn|aux|nul|com[1-9]|lpt[1-9]) *(\.|$)',
+                caseSensitive: false)
+            .hasMatch(stem)) {
+      throw const FormatException('文件名无效，请换一个名称');
+    }
+    if (p.extension(source.path).toLowerCase() != '.log' ||
+        await FileSystemEntity.type(source.path, followLinks: false) !=
+            FileSystemEntityType.file) {
+      throw MissingFileException(source.path);
+    }
+    final filename = '$stem.log';
+    if (filename == p.basename(source.path)) return source;
+    final target = File(p.join(source.parent.path, filename));
+    // File.rename would otherwise replace an existing log.
+    await target.create(exclusive: true);
+    return _moveToReserved(source, target);
+  }
+
+  Future<File> _moveToReserved(File source, File target) async {
+    try {
+      return await source.rename(target.path);
+    } catch (_) {
+      await target.delete();
+      rethrow;
     }
   }
 

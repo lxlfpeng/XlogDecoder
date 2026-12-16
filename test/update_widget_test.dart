@@ -61,6 +61,39 @@ void main() {
   });
 
   testWidgets(
+      'settings shows installed version and can check with automatic checks off',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {'appearance': 'dark', 'updates.automatic': false});
+    final pending = Completer<ReleaseUpdate?>();
+    var calls = 0;
+    await launch(tester, () {
+      calls++;
+      return pending.future;
+    });
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(MacosSwitch));
+    await tester.pumpAndSettle();
+    expect(find.text('当前版本').hitTestable(), findsOneWidget);
+    expect(find.text('v1.0.0').hitTestable(), findsOneWidget);
+    expect(calls, 0);
+    await tester.tap(find.text('检查更新'));
+    await tester.pumpAndSettle();
+    expect(find.text('检查中…'), findsOneWidget);
+    await tester.tap(find.text('检查中…'));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    pending.complete(const ReleaseUpdate('1.1.0', '更新说明', null));
+    await tester.pumpAndSettle();
+    expect(find.text('发现新版本 1.1.0'), findsOneWidget);
+    await tester.tap(find.text('稍后'));
+    await tester.pumpAndSettle();
+    expect(find.text('检查更新').hitTestable(), findsOneWidget);
+    expect(tester.widget<MacosSwitch>(find.byType(MacosSwitch)).value, isFalse);
+  });
+
+  testWidgets(
       'switch disables background requests but manual failures allow retry',
       (tester) async {
     var calls = 0;
