@@ -1,11 +1,14 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:macos_ui/macos_ui.dart' show MacosSwitch;
 
 import '../../core/app_info.dart';
 import '../../core/appearance.dart';
 import '../../core/app_images.dart';
+import '../controllers/update_controller.dart';
 import '../controllers/xlog_controller.dart';
+import '../widgets/feedback.dart';
 import '../widgets/decoder_settings.dart';
 import '../widgets/editor_settings.dart';
 import '../widgets/task_footer.dart';
@@ -16,6 +19,7 @@ class SettingsPage extends GetView<XlogController> {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final updates = Get.find<UpdateController>();
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 28),
       child: Center(
@@ -39,6 +43,19 @@ class SettingsPage extends GetView<XlogController> {
           const _Section('打开解码结果',
               note: '双击成功任务使用首选程序，右键“打开方式”可临时换用其他应用。“包括批量”会在每批结束后打开该批所有成功文件。',
               child: EditorSettings()),
+          _Section('软件更新',
+              note: '每天自动检查一次 GitHub 正式版。关闭后仍可在“关于”中手动检查。',
+              child: Row(children: [
+                const Expanded(child: Text('自动检查更新')),
+                Obx(() => MacosSwitch(
+                    value: updates.enabled.value,
+                    semanticLabel: '自动检查更新',
+                    onChanged: (value) async {
+                      if (!await updates.setAutomatic(value)) {
+                        showMessage('更新设置未能保存，仅本次运行有效');
+                      }
+                    })),
+              ])),
           const SizedBox(height: 8),
           Row(children: [
             Image.asset(AppImages.icon, width: 28, height: 28),

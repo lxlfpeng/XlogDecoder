@@ -1,14 +1,15 @@
-import 'dart:io';
-
 import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/app_images.dart';
 import '../../core/app_info.dart';
 import '../../core/appearance.dart';
+import '../controllers/update_controller.dart';
 import '../widgets/feedback.dart';
+import '../widgets/update_dialog.dart';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -16,28 +17,10 @@ class AboutPage extends StatelessWidget {
   static Future<void> open(BuildContext context) => Navigator.of(context)
       .push(CupertinoPageRoute<void>(builder: (_) => const AboutPage()));
 
-  static const _repository = 'https://github.com/lxlfpeng/XlogDecoder';
-
-  Future<void> _openLink(String suffix) async {
-    final url = '$_repository$suffix';
-    try {
-      if (Platform.isMacOS) {
-        final result = await Process.run('/usr/bin/open', [url]);
-        if (result.exitCode == 0) return;
-      } else if (Platform.isWindows) {
-        await Process.start('explorer.exe', [url],
-            mode: ProcessStartMode.detached);
-        return;
-      }
-    } on ProcessException {
-      // An unavailable browser shouldn't make the project link inaccessible.
-    }
-    await copyText(url);
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final updates = Get.find<UpdateController>();
     void back() => Navigator.of(context).pop();
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): back},
@@ -101,18 +84,27 @@ class AboutPage extends StatelessWidget {
                         runSpacing: 8,
                         alignment: WrapAlignment.center,
                         children: [
+                          Obx(() => ActionButton(
+                              updates.checking.value ? '检查中…' : '检查更新',
+                              filled: true,
+                              icon: CupertinoIcons.arrow_clockwise,
+                              onPressed: updates.checking.value
+                                  ? null
+                                  : () => checkForUpdates(context))),
                           ActionButton('项目主页',
                               outlined: true,
                               icon: CupertinoIcons.globe,
-                              onPressed: () => _openLink('')),
+                              onPressed: () => openProjectLink(repositoryUrl)),
                           ActionButton('版本发布',
                               outlined: true,
                               icon: CupertinoIcons.arrow_down_circle,
-                              onPressed: () => _openLink('/releases')),
+                              onPressed: () =>
+                                  openProjectLink('$repositoryUrl/releases')),
                           ActionButton('反馈问题',
                               outlined: true,
                               icon: CupertinoIcons.chat_bubble,
-                              onPressed: () => _openLink('/issues')),
+                              onPressed: () =>
+                                  openProjectLink('$repositoryUrl/issues')),
                         ]),
                     const SizedBox(height: 24),
                     Text('lxlfpeng  ·  Flutter + Rust',

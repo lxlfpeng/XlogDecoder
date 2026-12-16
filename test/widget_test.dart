@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:macos_ui/macos_ui.dart';
+import 'package:xlog_decoder/app/controllers/update_controller.dart';
 import 'package:xlog_decoder/app/controllers/xlog_controller.dart';
 import 'package:xlog_decoder/main.dart';
 import 'package:xlog_decoder/services/file_service.dart';
@@ -18,7 +19,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 void main() {
-  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    Get.lazyPut<UpdateController>(
+        () => UpdateController(fetch: () async => null));
+  });
   testWidgets('the app, home page and settings show XlogDecoder',
       (tester) async {
     SharedPreferences.setMockInitialValues({});

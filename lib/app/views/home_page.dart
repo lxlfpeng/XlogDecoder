@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +10,7 @@ import '../../core/app_info.dart';
 import '../../core/appearance.dart';
 import '../controllers/xlog_controller.dart';
 import '../widgets/feedback.dart';
+import '../widgets/update_dialog.dart';
 import 'about_page.dart';
 import 'settings_page.dart';
 import 'xlog_page.dart';
@@ -19,12 +22,39 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _settings = false;
   final _windowFocus = FocusNode();
 
+  Timer? _midnight;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scheduleUpdates());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _scheduleUpdates();
+  }
+
+  void _scheduleUpdates() {
+    if (!mounted) return;
+    final now = DateTime.now();
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    _midnight?.cancel();
+    _midnight = Timer(tomorrow.difference(now), _scheduleUpdates);
+    if (ModalRoute.of(context)?.isCurrent == true) {
+      checkForUpdates(context, automatic: true);
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _midnight?.cancel();
     _windowFocus.dispose();
     super.dispose();
   }

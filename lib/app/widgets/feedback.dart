@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:macos_ui/macos_ui.dart';
@@ -46,4 +48,20 @@ Future<void> copyText(String text) async {
   } on PlatformException {
     showMessage('无法写入剪贴板');
   }
+}
+
+Future<void> openProjectLink(String url) async {
+  try {
+    if (Platform.isMacOS) {
+      final result = await Process.run('/usr/bin/open', [url]);
+      if (result.exitCode == 0) return;
+    } else if (Platform.isWindows) {
+      await Process.start('explorer.exe', [url],
+          mode: ProcessStartMode.detached);
+      return;
+    }
+  } on ProcessException {
+    // An unavailable browser shouldn't make the project link inaccessible.
+  }
+  await copyText(url);
 }

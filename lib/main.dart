@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app/bindings/xlog_binding.dart';
+import 'app/controllers/update_controller.dart';
 import 'app/controllers/xlog_controller.dart';
 import 'app/views/home_page.dart';
 import 'app/widgets/feedback.dart';
@@ -71,7 +72,8 @@ class MyApp extends StatelessWidget {
                 title: appName,
                 themeMode: controller.themeMode,
                 debugShowCheckedModeBanner: false,
-                home: const HomePage(),
+                home: GetBuilder<UpdateController>(
+                    builder: (_) => const HomePage()),
               )),
         ),
       );
