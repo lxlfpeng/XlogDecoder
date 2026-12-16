@@ -105,3 +105,10 @@ macOS 本地构建无需配置 Apple 开发者团队。已在 Xcode 27.2 和 Coc
 向 `main` 推送、提交以 `main` 为目标的 PR 或手动运行 [Desktop builds](.github/workflows/main.yml) 时，工作流在 macOS 和 Windows 上执行静态检查、测试和打包，并将产物上传到本次运行的 Artifacts。Windows 任务还会验证静默安装、程序启动、卸载和免安装包内容。
 
 发布时先更新 `pubspec.yaml` 中的版本与构建号，再在 `CHANGELOG.md` 顶部按现有格式写入本版变更并提交。推送与版本严格一致的标签才会创建 GitHub Release。例如 `1.0.0+1` 对应 `v1.0.0`，可用 `dart tool/version.dart v1.0.0` 在本地检查。两个平台的构建和产物校验全部通过后，工作流才会发布 DMG、安装 EXE、ZIP 和三个校验文件。仅发布任务使用仓库写入权限。
+
+## 参考与致谢
+
+感谢以下项目的作者和贡献者分享代码与实践经验。
+
+- [JerryFans/mars_xlog_decoder_gui](https://github.com/JerryFans/mars_xlog_decoder_gui) 是一款用 Flutter 开发的腾讯 Mars Xlog 桌面解码工具。XlogDecoder 在此基础上重构而来。
+- [suyulin/mxlogger_analyzer_rust](https://github.com/suyulin/mxlogger_analyzer_rust) 展示了如何用 Rust 解析 MXLogger 二进制日志，为跨平台日志处理提供了参考。也特别感谢 [@suyulin](https://github.com/suyulin) 为原版 Mars Xlog 工具贡献 Rust 解码器。
